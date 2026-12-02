@@ -39,16 +39,16 @@ jobs:
 
       - name: Export Web build
         run: |
-          mkdir -p build/web
+          mkdir -p godot_game/build/web
           godot --headless --path godot_game --export-release "Web" build/web/index.html
 
       - name: Add Pages marker
-        run: touch build/web/.nojekyll
+        run: touch godot_game/build/web/.nojekyll
 
       - name: Upload web build
         uses: actions/upload-pages-artifact@v3
         with:
-          path: build/web
+          path: godot_game/build/web
 
   deploy:
     environment:
