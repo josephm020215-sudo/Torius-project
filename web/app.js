@@ -94,3 +94,114 @@ promptBox.addEventListener("keydown", event => {
   }
 });
 checkStatus();
+
+
+// Godot workspace tools: inspect first, review proposals, then explicitly apply.
+const projectName = document.getElementById("projectName");
+const projectInfo = document.getElementById("projectInfo");
+const projectFile = document.getElementById("projectFile");
+const filePreview = document.getElementById("filePreview");
+const proposalArea = document.getElementById("proposalArea");
+let pendingProposal = null;
+
+async function scanProject() {
+  projectInfo.textContent = "Scanning allowed text files…";
+  try {
+    const response = await fetch("/api/project/status");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Project scan failed");
+    projectName.textContent = data.project_name;
+    projectInfo.textContent = data.file_count + " supported files found" + (data.truncated ? " (first 400 shown)" : "");
+    projectFile.innerHTML = '<option value="">Select a project file</option>';
+    data.files.forEach(path => {
+      const option = document.createElement("option");
+      option.value = path;
+      option.textContent = path;
+      projectFile.append(option);
+    });
+    filePreview.textContent = "Choose a file and press Inspect.";
+  } catch (error) {
+    projectName.textContent = "Project not connected";
+    projectInfo.textContent = error.message;
+  }
+}
+document.getElementById("scanProject").addEventListener("click", scanProject);
+document.getElementById("readProjectFile").addEventListener("click", async () => {
+  if (!projectFile.value) return;
+  filePreview.textContent = "Reading…";
+  try {
+    const response = await fetch("/api/project/read", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({path:projectFile.value})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Read failed");
+    filePreview.textContent = data.content;
+  } catch (error) { filePreview.textContent = error.message; }
+});
+document.getElementById("proposeChanges").addEventListener("click", async () => {
+  const task = document.getElementById("codeTask").value.trim();
+  if (!task) { proposalArea.textContent = "Describe the code change first."; return; }
+  proposalArea.textContent = "Torius is inspecting the selected project files and drafting a proposal…";
+  try {
+    const response = await fetch("/api/project/propose", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({task, files: projectFile.value ? [projectFile.value] : []})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Proposal failed");
+    pendingProposal = data.id;
+    proposalArea.replaceChildren();
+    const summary = document.createElement("p");
+    summary.textContent = data.summary || "Review the proposed changes below.";
+    proposalArea.append(summary);
+    if (!data.changes.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No safe changes were proposed.";
+      proposalArea.append(empty);
+    }
+    data.changes.forEach(change => {
+      const title = document.createElement("strong");
+      title.textContent = change.path;
+      const reason = document.createElement("p");
+      reason.textContent = change.reason;
+      const preview = document.createElement("pre");
+      preview.className = "file-preview";
+      preview.textContent = change.content;
+      proposalArea.append(title, reason, preview);
+    });
+    if (data.changes.length) {
+      const confirm = document.createElement("label");
+      confirm.className = "confirm-line";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      const text = document.createElement("span");
+      text.textContent = "I reviewed this proposal and approve applying these files";
+      confirm.append(checkbox, text);
+      const apply = document.createElement("button");
+      apply.type = "button";
+      apply.textContent = "Apply approved changes";
+      apply.disabled = true;
+      checkbox.addEventListener("change", () => apply.disabled = !checkbox.checked);
+      apply.addEventListener("click", async () => {
+        apply.disabled = true;
+        apply.textContent = "Applying…";
+        try {
+          const result = await fetch("/api/project/proposals/" + pendingProposal + "/apply", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({confirm:true})
+          });
+          const payload = await result.json();
+          if (!result.ok) throw new Error(payload.detail || "Apply failed");
+          proposalArea.append(document.createTextNode("Applied: " + payload.applied.join(", ") + ". Backup ID: " + payload.backup_id));
+          await scanProject();
+        } catch (error) {
+          apply.disabled = false;
+          apply.textContent = "Apply approved changes";
+          proposalArea.append(document.createTextNode(error.message));
+        }
+      });
+      proposalArea.append(confirm, apply);
+    }
+  } catch (error) { proposalArea.textContent = error.message; }
+});
