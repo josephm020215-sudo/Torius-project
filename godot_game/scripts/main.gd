@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 			zombies.erase(zombie)
 			continue
 		var zscript = zombie
-		if zombie.global_position.z < 0.72:
+		if zombie.global_position.z >= 0.72:
 			var attack_timer: float = float(zombie.get_meta("attack_timer", 0.0)) + delta
 			zombie.set_meta("attack_timer", attack_timer)
 			if attack_timer >= 1.25:
