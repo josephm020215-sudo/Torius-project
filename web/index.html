@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <title>Torius Project</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="mark">T</div><div><strong>TORIUS</strong><small>GAME DEV TEAM</small></div></div>
+      <button id="newChat" class="new-chat">＋ New task</button>
+      <div class="side-label">YOUR TEAM</div>
+      <div id="teamList" class="team-list">
+        <div>Lead Agent <span>Coordinator</span></div>
+        <div>Programmer <span>Godot / GDScript</span></div>
+        <div>Game Designer <span>Mechanics</span></div>
+        <div>Level Designer <span>Worlds</span></div>
+        <div>Art Director <span>Visual direction</span></div>
+        <div>UI/UX Designer <span>Interface</span></div>
+        <div>Audio Designer <span>Sound</span></div>
+        <div>Narrative Designer <span>Story</span></div>
+        <div>QA Tester <span>Testing</span></div>
+        <div>Producer <span>Planning</span></div>
+        <div>Technical Artist <span>Visual tech</span></div>
+      </div>
+      <div class="status"><i id="statusDot"></i><span id="statusText">Checking AI connection…</span></div>
+    </aside>
+    <section class="main">
+      <header><div><small>TORIUS PROJECT / COMMAND CENTER</small><h1>What are we building?</h1><p>Give the team a task. The Lead Agent will delegate to specialists.</p></div><span class="version">MVP 0.1</span></header>
+      <section id="messages" class="messages">
+        <div class="welcome">
+          <div class="welcome-icon">T</div>
+          <h2>Your development team is ready</h2>
+          <p>Describe a game idea, request a Godot feature, or ask the team to plan a system.</p>
+          <div class="suggestions">
+            <button data-prompt="Help me plan a 2D action platformer in Godot 4">Plan a 2D game</button>
+            <button data-prompt="Design and implement a player movement system for Godot 4">Build player movement</button>
+            <button data-prompt="Create a development roadmap for my first playable prototype">Make a roadmap</button>
+          </div>
+        </div>
+      </section>
+      <form id="chatForm" class="composer">
+        <textarea id="prompt" rows="2" maxlength="8000" placeholder="Give Torius a task…" required></textarea>
+        <div class="composer-bottom"><span>Enter to send · Shift + Enter for a new line</span><button id="send" type="submit">Send ↑</button></div>
+      </form>
+      <div id="agentBar" class="agent-bar">Agents will appear here when they are assigned a task</div>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
