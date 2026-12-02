@@ -229,3 +229,71 @@ async def list_memory():
     with db() as con:
         rows = con.execute("SELECT id, note, created_at FROM project_memory ORDER BY id DESC LIMIT 50").fetchall()
     return {"notes": [dict(row) for row in rows]}
+
+
+# Reviewed Godot project code proposal workflow
+from app.workspace import (
+    router as project_router, ProposalRequest, save_proposal, project_root,
+    safe_project_file, MAX_FILE_BYTES, project_files, load_proposal,
+)
+app.include_router(project_router)
+
+@app.post("/api/project/propose")
+async def propose_project_changes(body: ProposalRequest):
+    if not os.getenv("OPENAI_API_KEY"):
+        raise HTTPException(status_code=503, detail="Configure OPENAI_API_KEY before requesting code proposals.")
+    root = project_root()
+    requested = body.files or [
+        str(p.relative_to(root)) for p in project_files()
+        if p.suffix.lower() in {".gd", ".tscn", ".tres", ".gdshader"}
+    ][:8]
+    snapshots = []
+    for relative in requested[:12]:
+        path = safe_project_file(relative)
+        if path.is_file() and path.stat().st_size <= MAX_FILE_BYTES:
+            try:
+                snapshots.append({"path": relative, "content": path.read_text(encoding="utf-8")})
+            except UnicodeDecodeError:
+                continue
+    if not snapshots:
+        raise HTTPException(status_code=400, detail="No readable supported project files found.")
+    client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    instructions = """You are a Godot 4 programmer. Return ONLY valid JSON:
+{"summary":"...","changes":[{"path":"relative/file.gd","content":"complete replacement file content","reason":"..."}]}
+Make minimal changes only. Do not modify project.godot, addons, imported assets, binary files, .godot or .git. Never add secrets, network calls, destructive behavior, shell commands, or paths outside the project. If unable to do this safely, return an empty changes array."""
+    prompt = "Task:\n" + body.task + "\n\nFiles:\n" + json.dumps(snapshots, ensure_ascii=False)
+    try:
+        result = await client.responses.create(
+            model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
+            instructions=instructions,
+            input=prompt,
+        )
+        raw = result.output_text.strip()
+        if raw.startswith("```"):
+            raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        data = json.loads(raw)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Proposal generation failed: {type(exc).__name__}: {exc}")
+    changes = data.get("changes", [])
+    if not isinstance(changes, list) or len(changes) > 8:
+        raise HTTPException(status_code=502, detail="Agent returned an invalid or oversized proposal.")
+    clean = []
+    for change in changes:
+        relative = change.get("path", "")
+        target = safe_project_file(relative)
+        content = change.get("content")
+        if not isinstance(content, str) or len(content.encode("utf-8")) > MAX_FILE_BYTES:
+            raise HTTPException(status_code=400, detail="Invalid or oversized proposed file.")
+        clean.append({"path": relative, "content": content, "reason": str(change.get("reason", ""))[:1000]})
+    proposal = {
+        "id": str(uuid.uuid4()), "task": body.task,
+        "summary": str(data.get("summary", "")), "changes": clean,
+        "status": "pending", "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    save_proposal(proposal)
+    return {"id": proposal["id"], "summary": proposal["summary"], "status": "pending", "changes": clean}
+
+@app.get("/api/project/proposals/{proposal_id}")
+async def get_project_proposal(proposal_id: str):
+    proposal = load_proposal(proposal_id)
+    return {k: v for k, v in proposal.items() if k != "backup_location"}
