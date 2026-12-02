@@ -14,6 +14,7 @@ var camera: Camera3D
 var hud_label: Label
 var message_label: Label
 var zombies: Array[Node3D] = []
+var hud_layer: CanvasLayer
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -38,9 +39,10 @@ func _process(delta: float) -> void:
 			continue
 		var zscript = zombie
 		if zombie.global_position.z < 0.72:
-			zscript.attack_timer += delta
-			if zscript.attack_timer >= 1.25:
-				zscript.attack_timer = 0.0
+			var attack_timer: float = float(zombie.get_meta("attack_timer", 0.0)) + delta
+			zombie.set_meta("attack_timer", attack_timer)
+			if attack_timer >= 1.25:
+				zombie.set_meta("attack_timer", 0.0)
 				fence_hp = maxi(0, fence_hp - 1)
 				_update_hud()
 				if fence_hp <= 0:
@@ -105,12 +107,12 @@ func _build_player() -> void:
 	camera.add_child(blaster)
 
 func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
+	hud_layer = CanvasLayer.new()
+	add_child(hud_layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
 	panel.custom_minimum_size = Vector2(310, 82)
-	layer.add_child(panel)
+	hud_layer.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
 	hud_label = Label.new()
@@ -133,7 +135,7 @@ func _build_hud() -> void:
 	blast.offset_bottom = -28
 	blast.add_theme_font_size_override("font_size", 24)
 	blast.pressed.connect(_shoot)
-	layer.add_child(blast)
+	hud_layer.add_child(blast)
 
 func _update_hud() -> void:
 	if is_instance_valid(hud_label):
@@ -145,7 +147,8 @@ func _spawn_zombie() -> void:
 	var zombie := Node3D.new()
 	zombie.name = "ZombieRig"
 	zombie.position = Vector3(rng.randf_range(-6.5, 6.5), 0, -17)
-	zombie.set_script(preload("res://scripts/zombie.gd"))
+	zombie.set_meta("health", 3)
+	zombie.set_meta("attack_timer", 0.0)
 	var skin := Color("#83a77a")
 	var body := _make_mesh("Body", CapsuleMesh.new(), Vector3(0.72, 1.25, 0.55), skin)
 	body.position.y = 0.95
@@ -184,8 +187,9 @@ func _shoot() -> void:
 			best_distance = distance
 			target = zombie
 	if target:
-		target.health -= 1
-		if target.health <= 0:
+		var health: int = int(target.get_meta("health", 3)) - 1
+		target.set_meta("health", health)
+		if health <= 0:
 			target.queue_free()
 			zombies.erase(target)
 			score += 1
@@ -214,7 +218,7 @@ func _end_game() -> void:
 	restart.text = "RESTART"
 	restart.position = Vector2(18, 118)
 	restart.pressed.connect(_restart)
-	get_child(1).add_child(restart)
+	hud_layer.add_child(restart)
 
 func _restart() -> void:
 	get_tree().reload_current_scene()
