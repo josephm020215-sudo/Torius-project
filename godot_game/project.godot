@@ -1,15 +1,16 @@
-; Torius Project starter game
-; Created for Godot 4.x
+; Torius Project - Zombie Fence Defense
+; Godot 4.x
 
 config_version=5
 
 [application]
-config/name="Torius Starter Game"
+config/name="Torius: Fence Defense"
 run/main_scene="res://scenes/main.tscn"
 
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/handheld/orientation=1
 window/stretch/mode="canvas_items"
 
 [rendering]
