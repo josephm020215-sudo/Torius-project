@@ -30,6 +30,19 @@
     </aside>
     <section class="main">
       <header><div><small>TORIUS PROJECT / COMMAND CENTER</small><h1>What are we building?</h1><p>Give the team a task. The Lead Agent will delegate to specialists.</p></div><span class="version">MVP 0.1</span></header>
+
+      <section class="project-panel">
+        <div class="project-head"><div><small>GODOT WORKSPACE</small><h2 id="projectName">Project not connected</h2><p id="projectInfo">Set GODOT_PROJECT_PATH in your Codespace environment.</p></div><button id="scanProject" type="button">Scan project</button></div>
+        <div class="project-controls">
+          <select id="projectFile"><option value="">Select a project file</option></select>
+          <button id="readProjectFile" type="button">Inspect</button>
+        </div>
+        <pre id="filePreview" class="file-preview">Project files will appear here after scanning.</pre>
+        <label class="task-label" for="codeTask">Ask Torius to propose a code change</label>
+        <textarea id="codeTask" rows="2" placeholder="Example: add jump buffering to the player controller"></textarea>
+        <button id="proposeChanges" type="button">Generate proposal</button>
+        <div id="proposalArea" class="proposal-area"></div>
+      </section>
       <section id="messages" class="messages">
         <div class="welcome">
           <div class="welcome-icon">T</div>
