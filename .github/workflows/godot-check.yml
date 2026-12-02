@@ -1,0 +1,29 @@
+name: Godot project check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "godot_game/**"
+      - ".github/workflows/godot-check.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "godot_game/**"
+      - ".github/workflows/godot-check.yml"
+  workflow_dispatch:
+
+jobs:
+  validate-godot:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Import project and check scripts
+        run: godot --headless --path godot_game --editor --quit
+
+      - name: Launch game scene briefly
+        run: godot --headless --path godot_game --quit-after 5
